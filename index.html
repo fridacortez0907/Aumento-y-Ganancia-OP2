@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Datos por grupo - Nuevas gráficas ajustadas</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+  body {
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    margin: 20px;
+    background: #f4f7fa;
+    color: #333;
+  }
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+    background: #fff;
+    padding: 25px 30px 40px;
+    border-radius: 10px;
+    box-shadow: 0px 6px 16px rgba(0, 0, 0, 0.08);
+  }
+  .page-title {
+    font-weight: 600;
+    font-size: 1.5rem;
+    text-align: center;
+    margin-bottom: 24px;
+    color: #2c3e50;
+  }
+  .tab {
+    overflow: hidden;
+    border-bottom: 3px solid #2980b9;
+    max-width: 900px;
+    margin: 0 auto 20px auto;
+    border-radius: 8px 8px 0 0;
+    background: #ecf0f1;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+  }
+  .tab button {
+    background-color: #ecf0f1;
+    border: none;
+    outline: none;
+    cursor: pointer;
+    padding: 12px 25px;
+    transition: background-color 0.3s ease, color 0.3s ease;
+    font-size: 14px;
+    font-weight: 600;
+    color: #34495e;
+    border-radius: 8px 8px 0 0;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+  }
+  .tab button:hover {
+    background-color: #d0dde9;
+    color: #1c3f6a;
+  }
+  .tab button.active {
+    background-color: #2980b9;
+    color: white;
+    box-shadow: 0 3px 6px rgba(41, 128, 185, 0.6);
+  }
+  .tabcontent {
+    max-width: 900px;
+    background: white;
+    padding: 15px 30px 30px;
+    border-radius: 0 0 10px 10px;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.07);
+    margin: 0 auto;
+    min-height: 470px;
+    display: none;
+  }
+  .tabcontent.active {
+    display: block;
+  }
+  .chart-title {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: #2c3e50;
+    text-align: center;
+    margin-bottom: 6px;
+  }
+  .chart-subtitle {
+    font-size: 1rem;
+    color: #2c3e50;
+    font-weight: 400;
+    font-style: italic;
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  canvas {
+    display: block;
+    margin: 0 auto;
+    max-width: 100%;
+    height: 400px !important;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <div class="page-title">Datos por grupo</div>
+
+  <div class="tab" role="tablist" aria-label="Gráficas de peso">
+    <button class="tablinks active" onclick="openGroup(event, 'PorcentajeAumento')" role="tab" aria-selected="true" id="tab-porcentaje">Porcentaje de aumento de peso</button>
+    <button class="tablinks" onclick="openGroup(event, 'GananciaSemanal')" role="tab" aria-selected="false" id="tab-ganancia">Ganancia semanal de peso</button>
+  </div>
+
+  <div id="PorcentajeAumento" class="tabcontent active" role="tabpanel" aria-labelledby="tab-porcentaje">
+    <div class="chart-title">Porcentaje de aumento de peso</div>
+    <div class="chart-subtitle">Datos por ID y condición</div>
+    <canvas id="chartPorcentaje"></canvas>
+  </div>
+
+  <div id="GananciaSemanal" class="tabcontent" role="tabpanel" aria-labelledby="tab-ganancia">
+    <div class="chart-title">Ganancia semanal de peso</div>
+    <div class="chart-subtitle">Datos por ID y condición</div>
+    <canvas id="chartGanancia"></canvas>
+  </div>
+
+</div>
+
+<script>
+  let charts = {};
+
+  function getColor(index) {
+    const palette = [
+      "#007bff", "#6610f2", "#17a2b8", "#28a745", "#fd7e14",
+      "#dc3545", "#6f42c1", "#20c997", "#e83e8c", "#343a40"
+    ];
+    return palette[index % palette.length];
+  }
+
+  // Datos originales, con null para valores faltantes
+  const dataPorcentajeAumentoRaw = [
+    {id:1, condicion:"Control", valor: 553.2},
+    {id:2, condicion:"Control", valor: 519.6},
+    {id:3, condicion:"Control", valor: 529.3},
+    {id:4, condicion:"Control", valor: 612.5},
+    {id:5, condicion:"Control", valor: 544.7},
+    {id:6, condicion:"Control", valor: 550.0},
+    {id:7, condicion:"Control", valor: 483.7},
+    {id:8, condicion:"Control", valor: 497.8},
+    {id:9, condicion:"HFD", valor: 625.6},
+    {id:10, condicion:"HFD", valor: 595.1},
+    {id:11, condicion:"HFD", valor: 588.6},
+    {id:12, condicion:"HFD", valor: 743.6},
+    {id:13, condicion:"HFD", valor: 642.1},
+    {id:14, condicion:"HFD", valor: 630.0},
+    {id:15, condicion:"HFD", valor: 513.3},
+    {id:16, condicion:"HFD", valor: 760.5},
+    {id:17, condicion:"Letrozol", valor: 623.4},
+    {id:18, condicion:"Letrozol", valor: 713.3},
+    {id:19, condicion:"Letrozol", valor: null},
+    {id:20, condicion:"Letrozol", valor: 612.5},
+    {id:21, condicion:"Letrozol", valor: 606.3},
+    {id:22, condicion:"Letrozol", valor: 773.2},
+    {id:23, condicion:"HFD+LET", valor: 675.6},
+    {id:24, condicion:"HFD+LET", valor: 676.6},
+    {id:25, condicion:"HFD+LET", valor: 828.2},
+    {id:26, condicion:"HFD+LET", valor: 647.2},
+    {id:27, condicion:"HFD+LET", valor: 815.8},
+    {id:28, condicion:"HFD+LET", valor: 768.9},
+    {id:29, condicion:"HFD+LET", valor: 821.2},
+    {id:30, condicion:"HFD+LET", valor: 625.0},
+  ];
+
+  const dataGananciaSemanalRaw = [
+    {id:1, condicion:"Control", valor: 15.3},
+    {id:2, condicion:"Control", valor: 14.1},
+    {id:3, condicion:"Control", valor: 12.8},
+    {id:4, condicion:"Control", valor: 17.3},
+    {id:5, condicion:"Control", valor: 15.1},
+    {id:6, condicion:"Control", valor: 14.2},
+    {id:7, condicion:"Control", valor: 13.9},
+    {id:8, condicion:"Control", valor: 13.5},
+    {id:9, condicion:"HFD", valor: 15.8},
+    {id:10, condicion:"HFD", valor: 14.4},
+    {id:11, condicion:"HFD", valor: 15.2},
+    {id:12, condicion:"HFD", valor: 17.1},
+    {id:13, condicion:"HFD", valor: 14.4},
+    {id:14, condicion:"HFD", valor: 14.8},
+    {id:15, condicion:"HFD", valor: 13.6},
+    {id:16, condicion:"HFD", valor: 17.0},
+    {id:17, condicion:"Letrozol", valor: 17.2},
+    {id:18, condicion:"Letrozol", valor: 18.9},
+    {id:19, condicion:"Letrozol", valor: null},
+    {id:20, condicion:"Letrozol", valor: 17.3},
+    {id:21, condicion:"Letrozol", valor: 17.1},
+    {id:22, condicion:"Letrozol", valor: 18.6},
+    {id:23, condicion:"HFD+LET", valor: 17.9},
+    {id:24, condicion:"HFD+LET", valor: 18.7},
+    {id:25, condicion:"HFD+LET", valor: 19.0},
+    {id:26, condicion:"HFD+LET", valor: 20.2},
+    {id:27, condicion:"HFD+LET", valor: 18.2},
+    {id:28, condicion:"HFD+LET", valor: 20.4},
+    {id:29, condicion:"HFD+LET", valor: 15.9},
+    {id:30, condicion:"HFD+LET", valor: 17.6},
+  ];
+
+  // IDs únicos ordenados
+  const uniqueIDs = Array.from(
+    new Set([...dataPorcentajeAumentoRaw, ...dataGananciaSemanalRaw].map(d=>d.id))
+  ).sort((a,b)=>a-b);
+
+  // Labels Eje X formato "ID X"
+  const labelsIDs = uniqueIDs.map(id => `ID ${id}`);
+
+  // Condiciones para separar las líneas por condición
+  const condiciones = ["Control", "HFD", "Letrozol", "HFD+LET"];
+
+  const condicionColors = {
+    "Control": "#007bff",
+    "HFD": "#28a745",
+    "Letrozol": "#fd7e14",
+    "HFD+LET": "#6610f2"
+  };
+
+  // Procesar los datos para generar datasets con líneas por condición que unen los IDs
+  function crearDatasetsPorCondicion(dataRaw) {
+    // Para cada condición creamos una serie, con datos alineados a IDs, null donde no hay valor
+    const datasets = condiciones.map(cond => {
+      // Mapeo valores en orden de uniqueIDs
+      const dataOrdenada = uniqueIDs.map(id=>{
+        const obj = dataRaw.find(d => d.id === id && d.condicion === cond);
+        return (!obj || obj.valor === null || obj.valor === "-") ? null : obj.valor;
+      });
+      return {
+        label: cond,
+        data: dataOrdenada,
+        borderColor: condicionColors[cond],
+        backgroundColor: condicionColors[cond] + "88",
+        fill: false,
+        borderWidth: 3,
+        tension: 0.3,
+        spanGaps: true,
+        pointRadius: 5,
+        pointHoverRadius: 7,
+        pointBackgroundColor: condicionColors[cond],
+      };
+    });
+    return datasets;
+  }
+
+  function createChartConfig(datasets, yMax, yLabel) {
+    return {
+      type: 'line',
+      data: {
+        labels: labelsIDs,
+        datasets: datasets,
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: {
+            position: 'top',
+            labels: {
+              font: {size: 12, family: 'Georgia, "Times New Roman", Times, serif'},
+              color: '#333',
+              boxWidth: 12,
+              boxHeight: 12,
+              padding: 10,
+            }
+          },
+          tooltip: {
+            mode: 'nearest',
+            intersect: false,
+            callbacks: {
+              label: function(context) {
+                const label = context.dataset.label || '';
+                const value = context.parsed.y !== null ? context.parsed.y : 'Dato faltante';
+                return `${label}: ${value}`;
+              }
+            }
+          }
+        },
+        interaction: {
+          mode: 'nearest',
+          axis: 'x',
+          intersect: false
+        },
+        scales: {
+          y: {
+            beginAtZero: false,
+            max: yMax,
+            title: {
+              display: true,
+              text: yLabel,
+              font: {family: 'Georgia, "Times New Roman", Times, serif', size: 14, weight: '600'},
+              color: '#2c3e50'
+            },
+            grid: {color: '#e0e4e8'},
+            ticks: {color: '#333', font: {size: 11, family: 'Georgia, "Times New Roman", Times, serif'}},
+          },
+          x: {
+            title: {
+              display: true,
+              text: 'ID',
+              font: {family: 'Georgia, "Times New Roman", Times, serif', size: 14, weight: '600'},
+              color: '#2c3e50'
+            },
+            grid: {color: '#e0e4e8'},
+            ticks: {
+              color: '#333',
+              font: {size: 10, family: 'Georgia, "Times New Roman", Times, serif'}, // Tamaño fuente reducido
+              maxRotation: 45,
+              minRotation: 45,
+              autoSkip: false,
+            },
+          }
+        }
+      }
+    };
+  }
+
+  function renderChart(idCanvas, dataRaw, yMax, yLabel) {
+    if (charts[idCanvas]) {
+      charts[idCanvas].destroy();
+    }
+    const ctx = document.getElementById(idCanvas).getContext('2d');
+    const datasets = crearDatasetsPorCondicion(dataRaw);
+    charts[idCanvas] = new Chart(ctx, createChartConfig(datasets, yMax, yLabel));
+  }
+
+  function openGroup(evt, groupName) {
+    const tabcontents = document.querySelectorAll(".tabcontent");
+    tabcontents.forEach(tc => tc.classList.remove("active"));
+
+    const tablinks = document.querySelectorAll(".tablinks");
+    tablinks.forEach(tl => {
+      tl.classList.remove("active");
+      tl.setAttribute("aria-selected", "false");
+    });
+
+    document.getElementById(groupName).classList.add("active");
+    evt.currentTarget.classList.add("active");
+    evt.currentTarget.setAttribute("aria-selected", "true");
+
+    if(groupName === 'PorcentajeAumento') {
+      renderChart('chartPorcentaje', dataPorcentajeAumentoRaw, 900, '% de aumento de peso');
+    } else if(groupName === 'GananciaSemanal') {
+      renderChart('chartGanancia', dataGananciaSemanalRaw, 25, 'Ganancia semanal (unidades)');
+    }
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    renderChart('chartPorcentaje', dataPorcentajeAumentoRaw, 900, '% de aumento de peso');
+  });
+
+</script>
+
+</body>
+</html>
